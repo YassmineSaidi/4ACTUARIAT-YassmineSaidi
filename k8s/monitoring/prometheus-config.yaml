@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+      scrape_timeout: 10s
+
+    scrape_configs:
+
+      - job_name: 'prometheus'
+        static_configs:
+          - targets:
+              - 'localhost:9090'
+
+      - job_name: 'kubernetes-gestionprojets'
+        scheme: https
+        metrics_path: /metrics/resource
+
+        authorization:
+          type: Bearer
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+
+        tls_config:
+          ca_file: /etc/prometheus/certs/kubelet.crt
+          server_name: minikube
+
+        static_configs:
+          - targets:
+              - '192.168.49.2:10250'
+
+        metric_relabel_configs:
+          - source_labels: [namespace]
+            regex: gestionprojets
+            action: keep
