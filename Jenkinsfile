@@ -398,6 +398,49 @@ pipeline {
         }
 
         cleanup {
+            script {
+                def result = currentBuild.currentResult
+                if (result == 'SUCCESS' || result == 'FAILURE') {
+                    def color = result == 'SUCCESS' ? '#15803d' : '#b91c1c'
+                    def message = result == 'SUCCESS' ?
+                        'Déploiement Kubernetes et test fonctionnel réussis.' :
+                        'Échec du pipeline. Consulte la console pour identifier le stage en erreur et vérifier le résultat du rollback éventuel.'
+                    def tagLabel = result == 'SUCCESS' ? 'Tag déployé' : 'Tag prévu'
+                    try {
+                        emailext(
+                            to: '$DEFAULT_RECIPIENTS',
+                            from: 'onboarding@resend.dev',
+                            subject: "[${result}] GestionProjets - Build #${env.BUILD_NUMBER}",
+                            mimeType: 'text/html',
+                            attachLog: false,
+                            body: """
+                            <div style="font-family:Arial,sans-serif;background:#f1f5f9;padding:20px">
+                              <div style="max-width:600px;background:white;padding:24px;border-radius:10px">
+                                <h2 style="color:#1e3a8a">GestionProjets · Pipeline CI/CD</h2>
+                                <h2 style="color:${color}">${result}</h2>
+                                <p>${message}</p>
+                                <hr>
+                                <p><b>Projet</b> — ${env.JOB_NAME}</p>
+                                <p><b>Build</b> — #${env.BUILD_NUMBER}</p>
+                                <p><b>Durée à l’envoi</b> — ${currentBuild.durationString}</p>
+                                <p><b>Branche</b> — main</p>
+                                <p><b>${tagLabel}</b> — ${env.IMAGE_TAG}</p>
+                                <p><b>Environnement</b> — Kubernetes Minikube</p>
+                                <p><b>Namespace</b> — ${env.NAMESPACE}</p>
+                                <p style="padding:18px 0">
+                                  <a href="${env.BUILD_URL}console" style="background:#1d4ed8;color:white;padding:12px;text-decoration:none;border-radius:5px">Consulter la console Jenkins</a>
+                                </p>
+                                <p style="color:#475569;font-size:12px">DevOps · Yassmine Saidi · 4ACTUARIAT</p>
+                              </div>
+                            </div>
+                            """
+                        )
+                        echo 'Étape email terminée. Vérifier la livraison dans Resend.'
+                    } catch (Exception e) {
+                        echo "Erreur de notification email : ${e.message}"
+                    }
+                }
+            }
             sh 'rm -f index-smoke.html api-smoke.json'
         }
     }
