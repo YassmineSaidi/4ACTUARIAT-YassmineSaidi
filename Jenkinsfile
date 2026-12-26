@@ -30,7 +30,7 @@ pipeline {
         stage('Checkout Git') {
             steps {
                 git branch: 'main',
-                    url: 'https://github.com/YassmineSaidi/DevOps-AppGestionDesProjets.git'
+                    url: 'https://github.com/YassmineSaidi/4ACTUARIAT-YassmineSaidi.git'
             }
         }
 
@@ -64,6 +64,14 @@ pipeline {
             steps {
                 dir('backend') {
                     sh 'bash ./mvnw -B package -DskipTests'
+                }
+            }
+        }
+
+        stage('Maven Install') {
+            steps {
+                dir('backend') {
+                    sh 'bash ./mvnw -B install -DskipTests'
                 }
             }
         }
@@ -208,8 +216,8 @@ pipeline {
                         error('Impossible de récupérer les anciennes images')
                     }
 
-                    echo "Ancien backend : ${env.OLD_BACKEND}"
-                    echo "Ancien frontend : ${env.OLD_FRONTEND}"
+                    echo "Image backend précédente : ${env.OLD_BACKEND}"
+                    echo "Image frontend précédente : ${env.OLD_FRONTEND}"
                 }
             }
         }
@@ -324,7 +332,7 @@ pipeline {
         }
 
         failure {
-            echo 'Pipeline échoué !'
+            echo 'Échec du pipeline.'
 
             script {
                 if (env.DEPLOY_STARTED == 'true') {
