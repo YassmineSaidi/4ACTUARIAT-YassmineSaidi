@@ -1,0 +1,65 @@
+---
+- name: Automatiser les accès Kubernetes GestionProjets
+  hosts: localhost
+  connection: local
+  become: true
+
+  vars:
+    vm_ip: "192.168.33.10"
+    kubectl_bin: "/usr/local/bin/kubectl"
+    kube_user: vagrant
+    kubeconfig: "/home/vagrant/.kube/config"
+
+    forwards:
+      - name: gestionprojets-monitoring
+        namespace: monitoring
+        target: deployment/monitoring
+        ports: "3000:3000 9090:9090"
+
+      - name: gestionprojets-sonarqube
+        namespace: sonarqube
+        target: svc/sonarqube
+        ports: "9000:9000"
+
+      - name: gestionprojets-frontend
+        namespace: gestionprojets
+        target: svc/frontend
+        ports: "30080:80"
+
+      - name: gestionprojets-backend
+        namespace: gestionprojets
+        target: svc/backend
+        ports: "30081:8080"
+
+  tasks:
+    - name: Configurer les services systemd
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Port Forward {{ item.name }}
+          After=network-online.target docker.service
+          Wants=network-online.target
+          StartLimitIntervalSec=0
+
+          [Service]
+          Type=simple
+          User={{ kube_user }}
+          Environment=KUBECONFIG={{ kubeconfig }}
+          ExecStart={{ kubectl_bin }} port-forward -n {{ item.namespace }} --address {{ vm_ip }} {{ item.target }} {{ item.ports }}
+          Restart=always
+          RestartSec=15
+
+          [Install]
+          WantedBy=multi-user.target
+      loop: "{{ forwards }}"
+      register: forward_units
+
+    - name: Activer les services de port-forward
+      ansible.builtin.systemd:
+        name: "{{ item.item.name }}.service"
+        daemon_reload: true
+        enabled: true
+        state: "{{ 'restarted' if item.changed else 'started' }}"
+      loop: "{{ forward_units.results }}"

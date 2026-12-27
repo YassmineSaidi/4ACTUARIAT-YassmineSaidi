@@ -1,0 +1,37 @@
+---
+- name: Automatiser le tunnel ngrok pour Jenkins
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Configurer le service ngrok
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/gestionprojets-ngrok.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Ngrok GitHub Webhook Jenkins
+          After=network-online.target jenkins.service
+          Wants=network-online.target
+          StartLimitIntervalSec=0
+
+          [Service]
+          Type=simple
+          User=vagrant
+          Environment=HOME=/home/vagrant
+          WorkingDirectory=/home/vagrant
+          ExecStart={{ ngrok_bin }} http 8080 --traffic-policy-file /home/vagrant/.config/ngrok/github-policy.yml --log=stdout
+          Restart=always
+          RestartSec=15
+
+          [Install]
+          WantedBy=multi-user.target
+      register: ngrok_unit
+
+    - name: Activer ngrok automatiquement
+      ansible.builtin.systemd:
+        name: gestionprojets-ngrok.service
+        daemon_reload: true
+        enabled: true
+        state: "{{ 'restarted' if ngrok_unit.changed else 'started' }}"
