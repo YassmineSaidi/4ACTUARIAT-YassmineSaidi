@@ -32,6 +32,25 @@
         ports: "30081:8080"
 
   tasks:
+    - name: Installer Socat
+      ansible.builtin.apt:
+        name: socat
+        state: present
+
+    - name: Configurer le proxy NodePort
+      ansible.builtin.copy:
+        dest: /usr/local/bin/gestionprojets-nodeport
+        mode: "0755"
+        owner: root
+        group: root
+        content: |
+          #!/bin/sh
+          set -eu
+          IP=$(minikube -p minikube ip)
+          test -n "$IP"
+          exec /usr/bin/socat "TCP4-LISTEN:$1,bind=$2,reuseaddr,fork" "TCP4:$IP:$1"
+      register: proxy_helper
+
     - name: Configurer les services systemd
       ansible.builtin.copy:
         dest: "/etc/systemd/system/{{ item.name }}.service"
@@ -47,7 +66,11 @@
           Type=simple
           User={{ kube_user }}
           Environment=KUBECONFIG={{ kubeconfig }}
+          {% if item.namespace == 'gestionprojets' %}
+          ExecStart=/usr/local/bin/gestionprojets-nodeport {{ item.ports.split(':')[0] }} {{ vm_ip }}
+          {% else %}
           ExecStart={{ kubectl_bin }} port-forward -n {{ item.namespace }} --address {{ vm_ip }} {{ item.target }} {{ item.ports }}
+          {% endif %}
           Restart=always
           RestartSec=15
 
@@ -61,5 +84,5 @@
         name: "{{ item.item.name }}.service"
         daemon_reload: true
         enabled: true
-        state: "{{ 'restarted' if item.changed else 'started' }}"
+        state: "{{ 'restarted' if item.changed or (proxy_helper.changed and item.item.namespace == 'gestionprojets') else 'started' }}"
       loop: "{{ forward_units.results }}"
