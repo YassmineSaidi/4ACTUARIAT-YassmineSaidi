@@ -183,7 +183,7 @@ pipeline {
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \
                         --format template \
-                        --template "@ci/trivy-report.tmpl" \
+                        --template "@ci/trivy-report.tpl" \
                         --output security-reports/backend/trivy.html \
                         "$BACKEND_IMAGE:$IMAGE_TAG"
                 '''
@@ -216,7 +216,7 @@ pipeline {
                         --severity HIGH,CRITICAL \
                         --exit-code 1 \
                         --format template \
-                        --template "@ci/trivy-report.tmpl" \
+                        --template "@ci/trivy-report.tpl" \
                         --output security-reports/frontend/trivy.html \
                         "$FRONTEND_IMAGE:$IMAGE_TAG"
                 '''
