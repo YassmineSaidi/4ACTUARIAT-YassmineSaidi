@@ -65,10 +65,10 @@ pipeline {
             }
         }
 
-
         stage('Ansible Validation') {
             steps {
                 sh '''
+                    set -eu
                     ansible-playbook -i localhost, infra/ansible/port-forward.yml --syntax-check
                     ansible-playbook -i localhost, infra/ansible/ngrok.yml --syntax-check
                 '''
@@ -444,6 +444,24 @@ pipeline {
                 }
             }
         }
+
+        stage('Remote Windows Smoke Test') {
+            steps {
+                catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                    timeout(time: 3, unit: 'MINUTES') {
+                        node('windows-agent') {
+                            bat '''
+                                @echo off
+                                echo Agent Windows:
+                                hostname
+                                powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $front=Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri 'http://192.168.33.10:30080/'; if ($front.StatusCode -ne 200) { throw 'Frontend inaccessible' }; Write-Host 'Frontend: HTTP 200'; $api=Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri 'http://192.168.33.10:30080/api/entreprise/all'; if ($api.StatusCode -ne 200 -or -not $api.Content.TrimStart().StartsWith('[')) { throw 'API invalide' }; $data=ConvertFrom-Json -InputObject $api.Content; Write-Host ('Entreprises recuperees: ' + @($data).Count); Write-Host 'Remote Smoke Test: OK'"
+                                exit /b %ERRORLEVEL%
+                            '''
+                        }
+                    }
+                }
+            }
+        }
     }
 
     post {
@@ -524,11 +542,11 @@ pipeline {
         cleanup {
             script {
                 def result = currentBuild.currentResult
-                if (result == 'SUCCESS' || result == 'FAILURE') {
-                    def color = result == 'SUCCESS' ? '#15803d' : '#b91c1c'
+                if (result == 'SUCCESS' || result == 'FAILURE' || result == 'UNSTABLE') {
+                    def color = result == 'SUCCESS' ? '#15803d' : (result == 'UNSTABLE' ? '#b45309' : '#b91c1c')
                     def message = result == 'SUCCESS' ?
                         'Déploiement Kubernetes et test fonctionnel réussis.' :
-                        'Échec du pipeline. Consulte la console pour identifier le stage en erreur et vérifier le résultat du rollback éventuel.'
+                        (result == 'UNSTABLE' ? 'Pipeline instable : vérifier le test distant ou les autres avertissements dans Jenkins.' : 'Échec du pipeline. Consulte la console pour identifier le stage en erreur et vérifier le résultat du rollback éventuel.')
                     def tagLabel = result == 'SUCCESS' ? 'Tag déployé' : 'Tag prévu'
                     try {
                         emailext(
