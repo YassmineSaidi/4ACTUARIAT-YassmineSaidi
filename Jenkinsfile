@@ -65,6 +65,33 @@ pipeline {
             }
         }
 
+
+        stage('Ansible Validation') {
+            steps {
+                sh '''
+                    ansible-playbook -i localhost, infra/ansible/port-forward.yml --syntax-check
+                    ansible-playbook -i localhost, infra/ansible/ngrok.yml --syntax-check
+                '''
+            }
+        }
+
+        stage('Terraform Validation') {
+            steps {
+                dir('infra/terraform') {
+                    sh '''
+                        set -eu
+                        export TF_IN_AUTOMATION=1
+                        export TF_DATA_DIR="$(mktemp -d)"
+                        trap 'rm -rf "$TF_DATA_DIR"' EXIT
+
+                        terraform fmt -check -recursive
+                        terraform init -backend=false -input=false -lockfile=readonly
+                        terraform validate
+                    '''
+                }
+            }
+        }
+
         stage('Maven Compile') {
             steps {
                 dir('backend') {
