@@ -34,6 +34,37 @@ pipeline {
             }
         }
 
+        stage('Gitleaks Secret Scan') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p security-reports/gitleaks
+                    rm -f security-reports/gitleaks/gitleaks.html
+                    gitleaks git . \
+                        --log-opts="--all" \
+                        --redact=100 \
+                        --exit-code 10 \
+                        --report-format template \
+                        --report-template ci/gitleaks-report.tmpl \
+                        --report-path security-reports/gitleaks/gitleaks.html
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'security-reports/gitleaks/gitleaks.html',
+                                     allowEmptyArchive: true
+                    publishHTML(target: [
+                        reportDir: 'security-reports/gitleaks',
+                        reportFiles: 'gitleaks.html',
+                        reportName: 'Gitleaks Security Report',
+                        keepAll: true,
+                        alwaysLinkToLastBuild: true,
+                        allowMissing: true
+                    ])
+                }
+            }
+        }
+
         stage('Maven Compile') {
             steps {
                 dir('backend') {
@@ -130,13 +161,79 @@ pipeline {
 
         stage('Build Docker Backend') {
             steps {
-                sh 'docker build -t "$BACKEND_IMAGE:$IMAGE_TAG" backend'
+                sh 'docker build --pull --no-cache -t "$BACKEND_IMAGE:$IMAGE_TAG" backend'
             }
         }
 
         stage('Build Docker Frontend') {
             steps {
-                sh 'docker build -t "$FRONTEND_IMAGE:$IMAGE_TAG" frontend'
+                sh 'docker build --pull --no-cache -t "$FRONTEND_IMAGE:$IMAGE_TAG" frontend'
+            }
+        }
+
+        stage('Trivy Backend Scan') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p security-reports/backend
+                    rm -f security-reports/backend/trivy.html
+                    trivy image --timeout 30m \
+                        --parallel 1 \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        --format template \
+                        --template "@ci/trivy-report.tmpl" \
+                        --output security-reports/backend/trivy.html \
+                        "$BACKEND_IMAGE:$IMAGE_TAG"
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'security-reports/backend/trivy.html',
+                                     allowEmptyArchive: true
+                    publishHTML(target: [
+                        reportDir: 'security-reports/backend',
+                        reportFiles: 'trivy.html',
+                        reportName: 'Trivy Backend Report',
+                        keepAll: true,
+                        alwaysLinkToLastBuild: true,
+                        allowMissing: true
+                    ])
+                }
+            }
+        }
+
+        stage('Trivy Frontend Scan') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p security-reports/frontend
+                    rm -f security-reports/frontend/trivy.html
+                    trivy image --timeout 30m \
+                        --parallel 1 \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --exit-code 1 \
+                        --format template \
+                        --template "@ci/trivy-report.tmpl" \
+                        --output security-reports/frontend/trivy.html \
+                        "$FRONTEND_IMAGE:$IMAGE_TAG"
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'security-reports/frontend/trivy.html',
+                                     allowEmptyArchive: true
+                    publishHTML(target: [
+                        reportDir: 'security-reports/frontend',
+                        reportFiles: 'trivy.html',
+                        reportName: 'Trivy Frontend Report',
+                        keepAll: true,
+                        alwaysLinkToLastBuild: true,
+                        allowMissing: true
+                    ])
+                }
             }
         }
 

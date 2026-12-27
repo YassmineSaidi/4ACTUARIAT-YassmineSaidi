@@ -1,4 +1,9 @@
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

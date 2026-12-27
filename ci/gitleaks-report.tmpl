@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>GestionProjets - Gitleaks Report</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    margin: 0;
+    padding: 40px;
+}
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+header {
+    background: #14243a;
+    color: white;
+    padding: 25px;
+    border-radius: 12px;
+}
+.cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin: 25px 0;
+}
+.card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+}
+.number {
+    font-size: 38px;
+    font-weight: bold;
+}
+.success { color: #15803d; }
+.failure { color: #dc2626; }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+th, td {
+    padding: 15px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+th {
+    background: #14243a;
+    color: white;
+}
+footer {
+    margin-top: 30px;
+    color: #64748b;
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<h1>GestionProjets - Security Report</h1>
+<p>DevSecOps | Gitleaks | Yassmine Saidi | 4ACTUARIAT</p>
+</header>
+
+<div class="cards">
+
+<div class="card">
+<h3>Secrets détectés</h3>
+<div class="number">{{ len . }}</div>
+</div>
+
+<div class="card">
+<h3>Security Gate</h3>
+{{ if eq (len .) 0 }}
+<div class="number success">PASSED</div>
+{{ else }}
+<div class="number failure">FAILED</div>
+{{ end }}
+</div>
+
+<div class="card">
+<h3>Outil</h3>
+<p>Gitleaks - Secret Detection</p>
+</div>
+
+<div class="card">
+<h3>Périmètre</h3>
+<p>Historique Git</p>
+</div>
+
+</div>
+
+<div class="card">
+<h2>Résultats de l'analyse</h2>
+
+{{ if eq (len .) 0 }}
+<p class="success">Aucun secret détecté.</p>
+{{ else }}
+<table>
+<tr><th>Règle</th><th>Ligne</th></tr>
+{{ range . }}
+<tr>
+<td>{{ html .RuleID }}</td>
+<td>{{ .StartLine }}</td>
+</tr>
+{{ end }}
+</table>
+<p>Les valeurs sensibles ne sont pas affichées.</p>
+{{ end }}
+
+</div>
+
+<footer>
+GestionProjets | CI/CD & DevSecOps | ESPRIT
+</footer>
+
+</div>
+</body>
+</html>
