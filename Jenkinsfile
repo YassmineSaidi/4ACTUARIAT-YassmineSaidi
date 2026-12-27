@@ -71,6 +71,7 @@ pipeline {
                     set -eu
                     ansible-playbook -i localhost, infra/ansible/port-forward.yml --syntax-check
                     ansible-playbook -i localhost, infra/ansible/ngrok.yml --syntax-check
+                    ansible-playbook -i localhost, infra/ansible/jenkins-token.yml --syntax-check
                 '''
             }
         }

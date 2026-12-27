@@ -1,0 +1,112 @@
+---
+- name: Automatiser le renouvellement du token Kubernetes Jenkins
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Installer le script de renouvellement
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/gestionprojets-renew-token
+        owner: root
+        group: root
+        mode: "0700"
+        content: |
+          #!/bin/bash
+          set -euo pipefail
+
+          runuser -u vagrant -- /usr/local/bin/kubectl \
+            --kubeconfig=/home/vagrant/.kube/config \
+            --context=minikube \
+            --request-timeout=30s \
+            create token jenkins-deployer \
+            -n gestionprojets --duration=24h |
+          runuser -u jenkins -- /usr/bin/python3 -c '
+          import sys
+          import yaml
+          import os
+          import tempfile
+          import json
+          import base64
+          from datetime import datetime, timezone
+
+          path = "/var/lib/jenkins/.kube/gestionprojets.conf"
+          token = sys.stdin.read().strip()
+
+          if token.count(".") != 2:
+              raise SystemExit("Token invalide")
+
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          data = json.loads(base64.urlsafe_b64decode(payload))
+
+          if data.get("sub") != "system:serviceaccount:gestionprojets:jenkins-deployer":
+              raise SystemExit("Identite incorrecte")
+
+          expiration = datetime.fromtimestamp(data["exp"], timezone.utc)
+
+          if expiration <= datetime.now(timezone.utc):
+              raise SystemExit("Token expire")
+
+          with open(path) as f:
+              config = yaml.safe_load(f)
+
+          users = [u for u in config["users"] if u["name"] == "jenkins-deployer"]
+
+          if len(users) != 1:
+              raise SystemExit("Utilisateur Jenkins invalide")
+
+          users[0]["user"]["token"] = token
+
+          fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+
+          with os.fdopen(fd, "w") as f:
+              yaml.safe_dump(config, f)
+
+          os.chmod(tmp, 0o600)
+          os.replace(tmp, path)
+
+          print("Token Jenkins renouvele")
+          print("Expiration :", expiration)
+          '
+
+    - name: Configurer le service systemd
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/gestionprojets-token.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Renouvellement token Kubernetes Jenkins
+          After=network-online.target docker.service
+          Wants=network-online.target
+          StartLimitIntervalSec=0
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/gestionprojets-renew-token
+          Restart=on-failure
+          RestartSec=60
+
+    - name: Configurer le timer de renouvellement
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/gestionprojets-token.timer
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Renouvellement automatique token Jenkins
+
+          [Timer]
+          OnBootSec=2min
+          OnUnitActiveSec=6h
+          Unit=gestionprojets-token.service
+
+          [Install]
+          WantedBy=timers.target
+      register: token_timer
+
+    - name: Activer le renouvellement automatique
+      ansible.builtin.systemd:
+        name: gestionprojets-token.timer
+        daemon_reload: true
+        enabled: true
+        state: "{{ 'restarted' if token_timer.changed else 'started' }}"
