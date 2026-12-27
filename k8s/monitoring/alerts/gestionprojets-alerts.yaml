@@ -194,3 +194,56 @@ groups:
           isPaused: false
           notification_settings:
             receiver: Resend-DevOps
+        - uid: eg8i1oxr8z3eoc
+          title: High Total CPU Usage - GestionProjets
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: "1000 * sum(\r\n  rate(container_cpu_usage_seconds_total{\r\n    namespace=\"gestionprojets\",\r\n    container=~\"backend|frontend|mysql\"\r\n  }[2m])\r\n)"
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 250
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: La consommation CPU totale du Backend, Frontend et MySQL dépasse 250 millicœurs pendant plus d'une minute.
+            summary: Alerte CPU globale - GestionProjets
+          isPaused: false
+          notification_settings:
+            receiver: Resend-DevOps
