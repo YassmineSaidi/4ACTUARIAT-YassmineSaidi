@@ -1,0 +1,196 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: monitoring-group
+      folder: GestionProjets
+      interval: 30s
+      rules:
+        - uid: eg8h200p7gphca
+          title: High CPU Usage - Backend GestionProjets
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: "100 * sum by (pod) (\r\n  rate(container_cpu_usage_seconds_total{\r\n    namespace=\"gestionprojets\",\r\n    container=\"backend\"\r\n  }[2m])\r\n) / 0.1"
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 70
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          dashboardUid: gestionprojets-minikube
+          panelId: 7
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            __dashboardUid__: gestionprojets-minikube
+            __panelId__: "7"
+            description: |-
+                Le Pod {{ $labels.pod }} du backend Spring Boot dépasse 70 % de sa demande CPU depuis au moins une minute.
+
+                Application : GestionProjets
+                Namespace : gestionprojets
+                Environnement : Kubernetes Minikube
+
+                Vérifier les ressources CPU, les logs du backend et le fonctionnement du HPA.
+            summary: Alerte CPU élevée sur le Pod {{ $labels.pod }} - GestionProjets
+          labels:
+            application: gestionprojets
+            component: backend
+            severity: warning
+          isPaused: false
+          notification_settings:
+            receiver: Resend-DevOps
+        - uid: cg8hp0f5z0b9ce
+          title: High CPU Usage - Frontend and MySQL
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: "(\r\n  100 * sum by (pod, container) (\r\n    rate(container_cpu_usage_seconds_total{\r\n      namespace=\"gestionprojets\",\r\n      container=\"frontend\"\r\n    }[2m])\r\n  ) / 0.05\r\n)\r\nor\r\n(\r\n  100 * sum by (pod, container) (\r\n    rate(container_cpu_usage_seconds_total{\r\n      namespace=\"gestionprojets\",\r\n      container=\"mysql\"\r\n    }[2m])\r\n  ) / 0.1\r\n)"
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 70
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: |-
+                Le conteneur {{ $labels.container }} du pod {{ $labels.pod }} dépasse 70 % de sa demande CPU depuis au moins une minute.
+
+                Application : GestionProjets
+                Namespace : gestionprojets
+                Environnement : Kubernetes Minikube
+
+                Vérifier les ressources CPU et les logs du composant concerné.
+            summary: Alerte CPU - {{ $labels.container }} - {{ $labels.pod }}
+          isPaused: false
+          notification_settings:
+            receiver: Resend-DevOps
+        - uid: fg8hp6c9do4xsb
+          title: High Memory Usage - GestionProjets
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: prometheus
+              model:
+                editorMode: code
+                expr: "(\r\n  100 * sum by (pod, container) (\r\n    container_memory_working_set_bytes{\r\n      namespace=\"gestionprojets\",\r\n      container=\"backend\"\r\n    }\r\n  ) / (512 * 1024 * 1024)\r\n)\r\nor\r\n(\r\n  100 * sum by (pod, container) (\r\n    container_memory_working_set_bytes{\r\n      namespace=\"gestionprojets\",\r\n      container=\"frontend\"\r\n    }\r\n  ) / (128 * 1024 * 1024)\r\n)\r\nor\r\n(\r\n  100 * sum by (pod, container) (\r\n    container_memory_working_set_bytes{\r\n      namespace=\"gestionprojets\",\r\n      container=\"mysql\"\r\n    }\r\n  ) / (640 * 1024 * 1024)\r\n)"
+                instant: true
+                intervalMs: 1000
+                legendFormat: __auto
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              queryType: expression
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 80
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: Error
+          for: 1m
+          annotations:
+            description: |-
+                Le conteneur {{ $labels.container }} du pod {{ $labels.pod }} dépasse 80 % de sa limite mémoire depuis au moins deux minutes.
+
+                Application : GestionProjets
+                Namespace : gestionprojets
+                Environnement : Kubernetes Minikube
+
+                Risque de saturation mémoire et de redémarrage OOMKilled.
+                Vérifier la consommation mémoire, les limites Kubernetes et les logs du conteneur.
+            summary: Alerte mémoire - {{ $labels.container }} - {{ $labels.pod }}
+          isPaused: false
+          notification_settings:
+            receiver: Resend-DevOps
